@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fyrric SDK - Browser Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 { color: #00ff88; }
+        .example {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #00ff88;
+            color: black;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+        }
+        button:hover { background: #00cc70; }
+        .result {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e8f5e9;
+            border-left: 4px solid #00ff88;
+            border-radius: 4px;
+        }
+        .error {
+            background: #ffebee;
+            border-left-color: #f44336;
+        }
+        input {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 200px;
+            margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔥 Fyrric SDK - Browser Test</h1>
+    <p>Test the Fyrric SDK directly in your browser!</p>
+
+    <div class="example">
+        <h2>📊 Submit Leaderboard Score</h2>
+        <input type="text" id="playerId" placeholder="Player ID" value="browser_player">
+        <input type="number" id="score" placeholder="Score" value="8888">
+        <button onclick="submitScore()">Submit Score</button>
+        <div id="scoreResult" style="display:none"></div>
+    </div>
+
+    <div class="example">
+        <h2>🏆 Get Top Leaderboard</h2>
+        <button onclick="getTopPlayers()">Get Top 5 Players</button>
+        <div id="leaderboardResult" style="display:none"></div>
+    </div>
+
+    <div class="example">
+        <h2>📈 Track Analytics Event</h2>
+        <input type="text" id="eventName" placeholder="Event Name" value="button_clicked">
+        <button onclick="trackEvent()">Track Event</button>
+        <div id="analyticsResult" style="display:none"></div>
+    </div>
+
+    <script>
+        // Inline SDK for browser testing
+        class FyrricSDK {
+            constructor(apiKey, baseURL) {
+                this.apiKey = apiKey;
+                this.baseURL = baseURL || 'https://acceptable-vision-production-c76a.up.railway.app';
+            }
+
+            async request(method, path, body = null) {
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'X-API-Key': this.apiKey
+                };
+
+                const options = { method, headers };
+                if (body && method !== 'GET') {
+                    options.body = JSON.stringify(body);
+                }
+
+                try {
+                    const response = await fetch(`${this.baseURL}${path}`, options);
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.error || `HTTP ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (error) {
+                    throw new Error(`API Error: ${error.message}`);
+                }
+            }
+
+            async submitScore(leaderboardId, playerId, score, playerName) {
+                return this.request('POST', '/api/v1/leaderboard/submit', {
+                    leaderboardId, playerId, score, playerName
+                });
+            }
+
+            async getTopScores(leaderboardId, limit = 10) {
+                return this.request('GET', `/api/v1/leaderboard/top/${leaderboardId}?limit=${limit}`);
+            }
+
+            async trackEvent(eventName, playerId, properties) {
+                return this.request('POST', '/api/v1/analytics/track', {
+                    eventName, playerId, properties
+                });
+            }
+        }
+
+        // Initialize SDK
+        const fyrric = new FyrricSDK('gc_live_bfea86d0c7a441dda72752f29084064b');
+        console.log('✅ Fyrric SDK initialized!');
+
+        // Test functions
+        async function submitScore() {
+            const playerId = document.getElementById('playerId').value;
+            const score = parseInt(document.getElementById('score').value);
+            const resultDiv = document.getElementById('scoreResult');
+            
+            try {
+                const result = await fyrric.submitScore('global', playerId, score, 'Browser Player');
+                
+                resultDiv.className = 'result';
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `
+                    <strong>✅ Success!</strong><br>
+                    Score submitted: ${score}<br>
+                    Rank: #${result.rank}<br>
+                    Score ID: ${result.scoreId}
+                `;
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<strong>❌ Error:</strong> ${error.message}`;
+            }
+        }
+
+        async function getTopPlayers() {
+            const resultDiv = document.getElementById('leaderboardResult');
+            
+            try {
+                const result = await fyrric.getTopScores('global', 5);
+                
+                let html = '<strong>🏆 Top 5 Players:</strong><br><br>';
+                if (result.scores && result.scores.length > 0) {
+                    result.scores.forEach(entry => {
+                        html += `#${entry.rank} - ${entry.player_name}: <strong>${entry.score}</strong><br>`;
+                    });
+                } else {
+                    html += '<em>No scores yet</em>';
+                }
+                
+                resultDiv.className = 'result';
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<strong>❌ Error:</strong> ${error.message}`;
+            }
+        }
+
+        async function trackEvent() {
+            const eventName = document.getElementById('eventName').value;
+            const resultDiv = document.getElementById('analyticsResult');
+            
+            try {
+                await fyrric.trackEvent(eventName, 'browser_user', {
+                    timestamp: new Date().toISOString(),
+                    browser: navigator.userAgent
+                });
+                
+                resultDiv.className = 'result';
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `
+                    <strong>✅ Success!</strong><br>
+                    Event "<strong>${eventName}</strong>" tracked successfully!
+                `;
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<strong>❌ Error:</strong> ${error.message}`;
+            }
+        }
+    </script>
+</body>
+</html>

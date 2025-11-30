@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fyrric SDK - Browser Example</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            color: #00ff88;
+        }
+        .example {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        button {
+            background: #00ff88;
+            color: black;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+        }
+        button:hover {
+            background: #00cc70;
+        }
+        pre {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 10px;
+            background: #e8f5e9;
+            border-left: 4px solid #00ff88;
+            border-radius: 4px;
+        }
+        input {
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 200px;
+            margin: 5px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Fyrric SDK - Browser Example</h1>
+    <p>This page demonstrates using the Fyrric SDK directly in the browser.</p>
+
+    <!-- Example 1: Submit Leaderboard Score -->
+    <div class="example">
+        <h2>📊 Submit Leaderboard Score</h2>
+        <input type="text" id="playerId" placeholder="Player ID" value="player1">
+        <input type="number" id="score" placeholder="Score" value="5000">
+        <button onclick="submitScore()">Submit Score</button>
+        <div id="scoreResult" class="result" style="display:none"></div>
+    </div>
+
+    <!-- Example 2: Get Top Players -->
+    <div class="example">
+        <h2>🏆 Get Top Leaderboard</h2>
+        <button onclick="getTopPlayers()">Get Top 5 Players</button>
+        <div id="leaderboardResult" class="result" style="display:none"></div>
+    </div>
+
+    <!-- Example 3: Track Analytics Event -->
+    <div class="example">
+        <h2>📈 Track Analytics Event</h2>
+        <input type="text" id="eventName" placeholder="Event Name" value="button_clicked">
+        <button onclick="trackEvent()">Track Event</button>
+        <div id="analyticsResult" class="result" style="display:none"></div>
+    </div>
+
+    <!-- Example 4: Find Match -->
+    <div class="example">
+        <h2>🎮 Find Multiplayer Match</h2>
+        <input type="text" id="matchPlayerId" placeholder="Player ID" value="player1">
+        <button onclick="findMatch()">Find Match</button>
+        <div id="matchResult" class="result" style="display:none"></div>
+    </div>
+
+    <!-- Include SDK -->
+    <script type="module">
+        import Fyrric from './index.js';
+
+        // Initialize SDK
+        window.fyrric = new Fyrric('gc_live_bfea86d0c7a441dda72752f29084064b');
+        console.log('Fyrric SDK initialized!');
+
+        // Make functions global
+        window.submitScore = async function() {
+            const playerId = document.getElementById('playerId').value;
+            const score = parseInt(document.getElementById('score').value);
+            const resultDiv = document.getElementById('scoreResult');
+            
+            try {
+                const result = await window.fyrric.leaderboard.submit('global', playerId, score, {
+                    playerName: 'Browser Player'
+                });
+                
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `
+                    <strong>Success!</strong><br>
+                    Score submitted: ${score}<br>
+                    Rank: #${result.rank}
+                `;
+            } catch (error) {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<strong>Error:</strong> ${error.message}`;
+                resultDiv.style.background = '#ffebee';
+                resultDiv.style.borderLeftColor = '#f44336';
+            }
+        };
+
+        window.getTopPlayers = async function() {
+            const resultDiv = document.getElementById('leaderboardResult');
+            
+            try {
+                const result = await window.fyrric.leaderboard.getTop('global', { limit: 5 });
+                
+                let html = '<strong>Top 5 Players:</strong><br><br>';
+                result.scores.forEach(entry => {
+                    html += `#${entry.rank} - ${entry.player_name}: ${entry.score}<br>`;
+                });
+                
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = html;
+            } catch (error) {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<strong>Error:</strong> ${error.message}`;
+                resultDiv.style.background = '#ffebee';
+                resultDiv.style.borderLeftColor = '#f44336';
+            }
+        };
+
+        window.trackEvent = async function() {
+            const eventName = document.getElementById('eventName').value;
+            const resultDiv = document.getElementById('analyticsResult');
+            
+            try {
+                await window.fyrric.analytics.track(eventName, {
+                    playerId: 'browser_user',
+                    properties: { timestamp: new Date().toISOString() }
+                });
+                
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `
+                    <strong>Success!</strong><br>
+                    Event "${eventName}" tracked successfully!
+                `;
+            } catch (error) {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<strong>Error:</strong> ${error.message}`;
+                resultDiv.style.background = '#ffebee';
+                resultDiv.style.borderLeftColor = '#f44336';
+            }
+        };
+
+        window.findMatch = async function() {
+            const playerId = document.getElementById('matchPlayerId').value;
+            const resultDiv = document.getElementById('matchResult');
+            
+            try {
+                const match = await window.fyrric.matchmaking.findMatch({
+                    mode: 'casual',
+                    playerId: playerId,
+                    skillRating: 1000,
+                    region: 'auto'
+                });
+                
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `
+                    <strong>Match Found!</strong><br>
+                    Match ID: ${match.matchId}<br>
+                    Status: ${match.status}<br>
+                    Players: ${match.currentPlayers}/${match.maxPlayers}
+                `;
+            } catch (error) {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = `<strong>Error:</strong> ${error.message}`;
+                resultDiv.style.background = '#ffebee';
+                resultDiv.style.borderLeftColor = '#f44336';
+            }
+        };
+    </script>
+</body>
+</html>
